@@ -80,5 +80,64 @@ async def get_job(job_id: str):
 
         return job
 
+
+async def claim_job():
+
+    async with aiosqlite.connect(DB_PATH) as db:
+
+        await db.execute("BEGIN IMMEDIATE")
+
+        cursor = await db.execute("""
+            SELECT id, attempts
+            FROM jobs
+            WHERE status = 'queued'
+            AND run_at <= ?
+            AND client_id NOT IN (
+                SELECT client_id
+                FROM jobs
+                WHERE status = 'running'
+                GROUP BY client_id
+                HAVING COUNT(*) >= 2
+            )
+            ORDER BY created_at, rowid
+            LIMIT 1
+        """, (time.time(),))
+
+        job = await cursor.fetchone()
+
+        if job:
+            await db.execute("""
+                UPDATE jobs
+                SET status = 'running'
+                WHERE id = ?
+            """, (job[0],))
+
+        await db.commit()
+
+        return job
+
+async def finish_job(job_id, attempts, success):
+
+    status = "done" if success else "failed"
+    next_run = time.time()
+
+    if not success and attempts < 3:
+
+        status = "queued"
+        next_run += 2 ** attempts
+
+    async with aiosqlite.connect(DB_PATH) as db:
+
+        await db.execute("""
+            UPDATE jobs
+            SET status = ?,
+                attempts = attempts + 1,
+                run_at = ?
+            WHERE id = ?
+        """, (status, next_run, job_id))
+
+        await db.commit()
+
+
 if __name__ == "__main__":
     asyncio.run(db_creation())
