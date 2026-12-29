@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 from services.db_service import db_creation, DB_PATH
 from services.worker import worker
-
+from api.router import router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -16,8 +16,8 @@ async def lifespan(app: FastAPI):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
             UPDATE jobs
-            SET status = 'queued'
-            WHERE status = 'running'
+            SET status = 'QUEUED'
+            WHERE status = 'RUNNING'
         """)
         await db.commit()
 
@@ -40,3 +40,4 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(router=router)

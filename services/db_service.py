@@ -31,7 +31,7 @@ async def insert(client_id: str, payload: dict):
         await db.execute("BEGIN IMMEDIATE")
         now = time.time()
         cursor = await db.execute("""
-            SELECT COUNT(*) FROM jobs
+            SELECT COUNT(*) FROM job_queue
             WHERE client_id = ? AND created_at > ?
         """, (client_id, now - 60))
 
@@ -44,7 +44,7 @@ async def insert(client_id: str, payload: dict):
         job_id = str(uuid.uuid4())
 
         await db.execute("""
-            INSERT INTO jobs (
+            INSERT INTO job_queue (
                 id, client_id, payload, created_at, run_at
             )
             VALUES (?, ?, ?, ?, ?)
@@ -89,13 +89,13 @@ async def claim_job():
 
         cursor = await db.execute("""
             SELECT id, attempts
-            FROM jobs
-            WHERE status = 'queued'
+            FROM job_queue
+            WHERE status = 'QUEUED'
             AND run_at <= ?
             AND client_id NOT IN (
                 SELECT client_id
-                FROM jobs
-                WHERE status = 'running'
+                FROM job_queue
+                WHERE status = 'RUNNING'
                 GROUP BY client_id
                 HAVING COUNT(*) >= 2
             )
@@ -107,8 +107,8 @@ async def claim_job():
 
         if job:
             await db.execute("""
-                UPDATE jobs
-                SET status = 'running'
+                UPDATE job_queue
+                SET status = 'RUNNING'
                 WHERE id = ?
             """, (job[0],))
 
@@ -123,13 +123,13 @@ async def finish_job(job_id, attempts, success):
 
     if not success and attempts < 3:
 
-        status = "queued"
+        status = "QUEUED"
         next_run += 2 ** attempts
 
     async with aiosqlite.connect(DB_PATH) as db:
 
         await db.execute("""
-            UPDATE jobs
+            UPDATE job_queue
             SET status = ?,
                 attempts = attempts + 1,
                 run_at = ?

@@ -1,7 +1,7 @@
 import asyncio
 import random
 
-from database import claim_job, finish_job
+from services.db_service import claim_job, finish_job
 
 
 async def worker():
@@ -16,10 +16,8 @@ async def worker():
 
         job_id, attempts = job
 
-        # Simulate job execution
         await asyncio.sleep(random.randint(1, 5))
 
-        # 80% success and 20% failure
         success = random.random() >= 0.2
 
         await finish_job(job_id, attempts, success)
