@@ -5,7 +5,7 @@ from services.job_service import service
 router = APIRouter()
 
 
-@router.post("/submit")
+@router.post("/jobs")
 async def submit_work(data: SubmitData):
     try:
         result = await service.insert_job(client_id=data.client_id, payload=data.payload)

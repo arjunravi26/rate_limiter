@@ -118,7 +118,7 @@ async def claim_job():
 
 async def finish_job(job_id, attempts, success):
 
-    status = "done" if success else "failed"
+    status = "DONE" if success else "FAILED"
     next_run = time.time()
 
     if not success and attempts < 3:

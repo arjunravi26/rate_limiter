@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI):
 
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
-            UPDATE jobs
+            UPDATE job_queue
             SET status = 'QUEUED'
             WHERE status = 'RUNNING'
         """)
